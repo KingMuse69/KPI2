@@ -1,0 +1,61 @@
+@startuml
+hide circle
+skinparam linetype ortho
+entity "Theme" as theme {
+  * theme_id : int
+  --
+  name : string
+  description : string
+}
+entity "Set" as set {
+  * set_id : int
+  --
+  set_number : string
+  title : string
+  piece_count : int
+  price : decimal
+}
+entity "Customer" as customer {
+  * customer_id : int
+  --
+  full_name : string
+  email : string
+  phone : string
+}
+entity "Address" as address {
+  * address_id : int
+  --
+  country : string
+  city : string
+  street_line : string
+  postal_code : string
+}
+entity "Order" as order {
+  * order_id : int
+  --
+  created_at : datetime
+  status : string
+  total_amount : decimal
+}
+entity "OrderItem" as order_item {
+  * order_item_id : int
+  --
+  quantity : int
+  unit_price : decimal
+}
+entity "Payment" as payment {
+  * payment_id : int
+  --
+  amount : decimal
+  method : string
+  status : string
+  paid_at : datetime
+}
+theme ||--o{ set : "groups"
+customer ||--o{ address : "saves"
+customer ||--o{ order : "places"
+address ||--o{ order : "ships to"
+order ||--|{ order_item : "contains"
+set ||--o{ order_item : "included in"
+order ||--o| payment : "paid via"
+@enduml
