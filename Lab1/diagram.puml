@@ -7,7 +7,7 @@ entity "Theme" as theme {
   name : string
   description : string
 }
-entity "Set" as set {
+entity "Set" as lego_set {
   * set_id : int
   --
   set_number : string
@@ -30,12 +30,11 @@ entity "Address" as address {
   street_line : string
   postal_code : string
 }
-entity "Order" as order {
+entity "Order" as customer_order {
   * order_id : int
   --
   created_at : datetime
   status : string
-  total_amount : decimal
 }
 entity "OrderItem" as order_item {
   * order_item_id : int
