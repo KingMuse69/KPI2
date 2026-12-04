@@ -50,11 +50,11 @@ entity "Payment" as payment {
   status : string
   paid_at : datetime
 }
-theme ||--o{ set : "groups"
+theme ||--o{ lego_set : "groups"
 customer ||--o{ address : "saves"
-customer ||--o{ order : "places"
-address ||--o{ order : "ships to"
-order ||--|{ order_item : "contains"
-set ||--o{ order_item : "included in"
-order ||--o| payment : "paid via"
+customer ||--o{ customer_order : "places"
+address ||--o{ customer_order : "ships to"
+customer_order ||--|{ order_item : "contains"
+lego_set ||--o{ order_item : "included in"
+customer_order ||--o| payment : "paid via"
 @enduml
