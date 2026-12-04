@@ -19,5 +19,6 @@ Acceptance Criteria
 - All entity identifiers use int.
 - Attribute names and data types in spec.md match diagram.puml.
 - Every M:N relationship is modeled as an associative entity only if it carries domain attributes (OrderItem with quantity and unit_price).
-- The schema is normalized to 3NF (no transitive dependencies): the order total is not stored in Order, it is derived from OrderItem as the sum of quantity * unit_price; unit_price in OrderItem captures the historical price independently of Set.price.
+- The schema is normalized to 3NF (no transitive dependencies): 
+(the order total is actually not stored in Order, it is derived from OrderItem as the sum of quantity * unit_price; unit_price in OrderItem captures the historical price independently of Set.price.)
 - No physical SQL DDL or foreign key columns are exposed in the ER diagram.
