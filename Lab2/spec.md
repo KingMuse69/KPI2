@@ -1,13 +1,12 @@
-1.1 Actors & Goals
-
-Guest: is just an unauthenticated visitor of the store.
-- Goals in the system: browse the catalog of LEGO sets by theme (Theme), search for specific sets (Set) by title or number (set_number), view the piece count (piece_count) and the current price (price).
-Customer (inherits Guest): is a registered customer of the online store.
-- Goals in the system: manage saved delivery addresses (Address), create orders (Order) with a set of items (OrderItem), pay for orders and view the purchase history.
-Catalog Administrator: is a store manager responsible for filling the storefront.
-- Goals in the system: create and edit themes (Theme) and LEGO sets (Set), update current prices in the catalog.
-Payment Gateway (external initiator system): is an external payment provider.
-- Goal in the system: initiate an incoming event (webhook) with the final result of a transaction (success or failure) to update the Payment record and the status of the Order.
+1. Actors and goals
+- Guest: an unauthenticated visitor of the store.
+  - Goals: browse the catalog of LEGO sets by theme (Theme), search sets (Set) by title or number (set_number), see the piece count (piece_count) and the current price (price).
+- Customer (generalization: inherits Guest): a registered customer of the store.
+  - Goals: manage saved delivery addresses (Address), buy sets (Order with items OrderItem), pay for orders, repeat previous orders.
+- Catalog Administrator: a store manager.
+  - Goals: create and edit themes (Theme) and sets (Set), update prices.
+- Payment Gateway (external system that initiates the interaction itself):
+  - Goal: report the final result of a payment (success or failure) to the store.
 
 (Important Note: The BrickVault system is NOT an actor, neither are the delivery and the email services, they are all implementation details and cannot initiate interaction)
 
