@@ -10,13 +10,33 @@
 
 (Important Note: The BrickVault system is NOT an actor, neither are the delivery and the email services, they are all implementation details and cannot initiate interaction)
 
-1.2 Out of Scope
+2. Use cases
 
-these are the capabilities which are deliberately excluded:
-- Automatic refunds: if a paid order is cancelled, the refund through the payment gateway is not automated (done manually by a manager).
-- Promo codes and bonus programs: the data model has no entities for discounts or loyalty points — the calculation is based only on the set price at the time of purchase.
-- Inventory stock management: the system does not track the physical number of boxes in the warehouse.
-- Parcel tracking by postal operators: the system records only the delivery address (Address) in the order, without integration with carrier APIs.
+| ID | Use case | Actor |
+| :--- | :--- | :--- |
+| UC-01 | Browse catalog and sets | Guest, Customer |
+| UC-02 | Place and pay for an order | Customer |
+| UC-03 | Manage delivery addresses | Customer |
+| UC-04 | Manage themes and sets catalog | Catalog Administrator |
+| UC-05 | Report payment result | Payment Gateway |
+| UC-06 | Repeat a previous order | Customer |
+
+Relationships: UC-02 «include» UC-05 (the payment result is required to complete a purchase);
+UC-06 «include» UC-02 (repeating an order is performed as placing a new one).
+Precondition of UC-02: the Customer has at least one saved address (created in UC-03).
+UC-02 is described specifically in depth.
+
+2 Out of Scope
+
+- Automatic refunds: the data model has no refund entity; if needed, a manager does it manually.
+- Promo codes, bonuses and gift certificates: the data model has no discount or balance entities; the cost is calculated only from the set price at the time of purchase.
+- Stock levels: the system does not track the number of boxes in the warehouse.
+- Parcel tracking: only the delivery address is stored, with no integration with carriers.
+- A cart persisted between sessions: the data model has no cart entity; the selection of sets exists only during checkout.
+Paying again for the same order after payment_failed: the Order — Payment relationship has cardinality 1:0..1, so for a new attempt the Customer places a new order (UC-06).
+- Order cancellation: there is no separate scenario, and the cancelled status is not used.
+- Handling a late payment confirmation after a timeout: requires manual review by a manager.
+- Registration and authentication: the Customer is assumed to be already authenticated.
 
 2.1 EARS Requirements
 
