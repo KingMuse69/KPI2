@@ -29,9 +29,20 @@ these are the capabilities which are deliberately excluded:
 - REQ-06 (unwanted event): IF the customer tries to place an order with an empty cart or specifies an Address that does not belong to the current Customer, THEN the system SHALL reject the request with an error message and not create Order, OrderItem and Payment records.
 
 2.2 Non-Functional Requirements (NFR)
+
 - NFR-01 (Client devices and browsers): The store web interface SHALL work correctly in Google Chrome (v120+), Mozilla Firefox (v120+), Safari (v17+) and Edge (v120+) on desktop screens (from 1280×720 to 2560×1440) and on mobile devices/tablets (Android 11+, iOS 16+, screen width from 360px).
 - NFR-02 (Performance and load): The order-processing backend service SHALL withstand a base load of 10 requests/sec and a peak load of up to 80 simultaneous requests/sec during releases of new LEGO collections; when 80 requests/sec is exceeded, the system SHALL return HTTP 429 (Too Many Requests).
 - NFR-03 (Response time): The 95th percentile of API response time (p95) for order creation and for handling the payment gateway webhook SHALL NOT exceed 400 ms under normal load.
 - NFR-04 (Security): All client requests and payment gateway webhook notifications SHALL be transferred exclusively over HTTPS (TLS 1.3); incoming webhook requests from the payment gateway SHALL be verified by the HMAC-SHA256 cryptographic signature, and access to orders and addresses SHALL be restricted to the owner (Customer).
 - NFR-05 (Localization): The checkout interface and all validation error messages SHALL be localized in Ukrainian.
 - NFR-06 (Technology stack and DB): The server side SHALL run on Node.js (v20+ LTS) with a relational DBMS PostgreSQL (v15+), using ACID transactions for atomic creation of Order and OrderItem.
+
+3. User Stories & Gherkin
+
+Feature: Placing and paying for an order of LEGO sets As a registered Customer, I want to place an order for selected LEGO sets with delivery to my saved address and pay for it online, so that the price is fixed at the time of purchase and I get a confirmed order.
+
+Scenario 1: Payment gateway failure or order payment timeout
+- Given customer "Maria" created an order for the set "X-Wing Starfighter" (unit_price = 2500.00, quantity = 1) with status "pending_payment" When the payment gateway returns the transaction error status "declined" (or 15 minutes pass without payment confirmation) Then the system changes the Order status to "payment_failed" And records a Payment with status "failed" And the order is not moved to status "paid"Scenario 2: Order checkout rejected due to empty item list or foreign shipping address
+
+- Scenario 2: Attempt to place an order with someone else's address or an empty cart
+Given customer "Maria" is logged in to the system When the customer tries to place an order with an empty cart OR passes an address_id that belongs to another customer Then the system rejects the request with a validation error message And no Order, OrderItem and Payment records are created in the database
