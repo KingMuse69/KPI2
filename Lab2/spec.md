@@ -46,3 +46,19 @@ Scenario 1: Payment gateway failure or order payment timeout
 
 - Scenario 2: Attempt to place an order with someone else's address or an empty cart
 Given customer "Maria" is logged in to the system When the customer tries to place an order with an empty cart OR passes an address_id that belongs to another customer Then the system rejects the request with a validation error message And no Order, OrderItem and Payment records are created in the database
+
+4. Traceability Matrix
+
+| EARS Req ID | Short requirement description | Use Case ID | Gherkin Scenario ID | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| REQ-01 | Restriction of allowed Order.status values | UC-02, UC-05, UC-06 | Scenario 1, Scenario 2 | Covered |
+| REQ-02 | Creation of Order and OrderItem with copying Set.price into unit_price | UC-02, UC-03, UC-06 | Scenario 1 | Covered |
+| REQ-03 | Dynamic calculation of the order total without total_amount in Order (3NF) | UC-02, UC-05 | Scenario 1, Scenario 2 | Covered |
+| REQ-04 | Handling a successful webhook and creating a Payment (1:0..1) | UC-02, UC-05 | Scenario 1 | Covered |
+| REQ-05 | Moving the order to payment_failed on failure or timeout | UC-02, UC-05 | Scenario 2 | Covered |
+| REQ-06 | Blocking checkout with an empty cart or someone else's address | UC-02, UC-03 | Scenario 3 | Covered |
+| — | Catalog browsing, administration of themes/sets, gift certificates | UC-01, UC-04, UC-07 | — | Not covered |
+
+5. Uncovered elements and justification Uncovered use cases:
+
+- Why there is no Gherkin and EARS: according to the assignment, only one complex use case is described in depth (UC-02: Place and pay for an order). UC-03 (addresses) and UC-05 (payment status) are partially involved through the <<include>> relationship, while catalog browsing (UC-01), administration (UC-04) and the certificate extension (UC-07) remain at the level of the overview use case diagram.
