@@ -38,7 +38,7 @@ Paying again for the same order after payment_failed: the Order — Payment rela
 - Handling a late payment confirmation after a timeout: requires manual review by a manager.
 - Registration and authentication: the Customer is assumed to be already authenticated.
 
-4 EARS Requirements
+4. EARS Requirements
 
 - REQ-01 (ubiquitous): The system SHALL allow only the values pending_payment, paid, payment_failed for Order.status.
 - REQ-02 (event-driven): WHEN the customer confirms an order having selected at least one set (quantity ≥ 1) and their own Address, the system SHALL create an Order with status pending_payment and one OrderItem per selected set.
@@ -130,7 +130,7 @@ Background:
 
 I did not include NFR in the matrix
 
-5. Uncovered use cases
+8. Uncovered use cases
 
 | UC | Why it is not described in depth |
 | :--- | :--- |
@@ -138,3 +138,17 @@ I did not include NFR in the matrix
 | UC-03 Manage addresses | Used in UC-02 only as a precondition |
 | UC-04 Manage catalog | The lab requires describing one use case (UC-02) in depth |
 | UC-06 Repeat order | Performed through UC-02 (include), so it inherits its requirements and scenarios |
+
+9. Audit
+
+The diagram contradicted "Out of scope". 
+- The diagram had UC-07 "Apply a gift certificate", while the "Out of scope" section said the data model has no discounts.
+- Fix: gift certificates moved to "Out of scope", UC-07 removed from the spec and the diagram.
+
+A cart does not exist in the Lab 1 data model. 
+- The requirements and scenarios mentioned a "cart" and a "non-empty cart", although there is no cart entity. 
+- Fix: replaced with "selected sets" (quantity ≥ 1), a cart persisted between sessions moved to "Out of scope".
+
+The Payment creation rule was ambiguous. 
+- In REQ-05 the Payment was created "if the record is created", while the scenario created it unconditionally; scenarios and requirements merged two paths ("or"), and the 1:0..1 cardinality makes a retry impossible. 
+- Fix: separate requirements and scenarios for decline and timeout, a clear rule that on timeout no Payment is created, and a retry means a new order.
