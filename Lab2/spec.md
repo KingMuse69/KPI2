@@ -38,14 +38,17 @@ Paying again for the same order after payment_failed: the Order — Payment rela
 - Handling a late payment confirmation after a timeout: requires manual review by a manager.
 - Registration and authentication: the Customer is assumed to be already authenticated.
 
-2.1 EARS Requirements
+4 EARS Requirements
 
-- REQ-01 (ubiquitous): The system SHALL support the order status Order.status strictly within the list: pending_payment, paid, payment_failed, cancelled.
-- REQ-02 (event-driven): WHEN the customer confirms placing an order with a non-empty cart and a delivery address Address that belongs to this customer, the system SHALL create an Order record with status pending_payment and the corresponding OrderItem records, copying the current value of Set.price into OrderItem.unit_price.
-- REQ-03 (state-driven): WHILE an order is being formed or displayed, the system SHALL calculate its total cost dynamically as the sum of OrderItem.quantity * OrderItem.unit_price, without storing the derived field total_amount in the Order table.
-- REQ-04 (event-driven): WHEN the payment gateway sends a confirmation of successful payment for the order amount, the system SHALL record a Payment with status succeeded (no more than one payment per order according to the 1:0..1 relationship) and change Order.status to paid.
-- REQ-05 (unwanted event): IF the payment gateway returns a failure/error status of the transaction or the 15-minute payment wait timeout expires, THEN the system SHALL move Order.status to payment_failed, record Payment.status as failed (if a payment record has been created) and not consider the order paid.
-- REQ-06 (unwanted event): IF the customer tries to place an order with an empty cart or specifies an Address that does not belong to the current Customer, THEN the system SHALL reject the request with an error message and not create Order, OrderItem and Payment records.
+- REQ-01 (ubiquitous): The system SHALL allow only the values pending_payment, paid, payment_failed for Order.status.
+- REQ-02 (event-driven): WHEN the customer confirms an order having selected at least one set (quantity ≥ 1) and their own Address, the system SHALL create an Order with status pending_payment and one OrderItem per selected set.
+- REQ-03 (event-driven): WHEN the system creates an OrderItem, it SHALL store the current value of Set.price in OrderItem.unit_price; later changes of Set.price SHALL NOT change already created OrderItem.unit_price values.
+- REQ-04 (ubiquitous): The system SHALL calculate the order total as the sum of OrderItem.quantity * OrderItem.unit_price, rounded to two decimal places, and SHALL NOT store it in Order.
+- REQ-05 (event-driven): WHEN the payment gateway confirms successful payment of an order with status pending_payment, the system SHALL create a Payment with status succeeded and amount equal to the order total, and set Order.status to paid.
+- REQ-06 (event-driven): WHEN the payment gateway reports a declined payment of an order with status pending_payment, the system SHALL create a Payment with status failed and set Order.status to payment_failed.
+- REQ-07 (unwanted behaviour): IF the payment gateway has not sent a payment result within 15 minutes after creation of an Order with status pending_payment, THEN the system SHALL set Order.status to payment_failed and SHALL NOT create a Payment.
+- REQ-08 (unwanted behaviour): IF the customer confirms an order without any selected set, THEN the system SHALL reject the request with the message "Оберіть принаймні один набір" and SHALL NOT create Order, OrderItem or Payment.
+- REQ-09 (unwanted behaviour): IF the Address of the order does not belong to the customer placing it, THEN the system SHALL reject the request with the message "Оберіть власну адресу доставки" and SHALL NOT create Order, OrderItem or Payment.
 
 2.2 Non-Functional Requirements (NFR)
 
@@ -56,7 +59,7 @@ Paying again for the same order after payment_failed: the Order — Payment rela
 - NFR-05 (Localization): The checkout interface and all validation error messages SHALL be localized in Ukrainian.
 - NFR-06 (Technology stack and DB): The server side SHALL run on Node.js (v20+ LTS) with a relational DBMS PostgreSQL (v15+), using ACID transactions for atomic creation of Order and OrderItem.
 
-4. UC-02 scenarios (user stories in Gherkin)
+6. UC-02 scenarios (user stories in Gherkin)
 
 The user interface is in Ukrainian (as mentioned in NFR-06), so system messages are given in Ukrainian with an English gloss in comments.
 
