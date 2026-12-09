@@ -50,14 +50,15 @@ Paying again for the same order after payment_failed: the Order — Payment rela
 - REQ-08 (unwanted behaviour): IF the customer confirms an order without any selected set, THEN the system SHALL reject the request with the message "Оберіть принаймні один набір" and SHALL NOT create Order, OrderItem or Payment.
 - REQ-09 (unwanted behaviour): IF the Address of the order does not belong to the customer placing it, THEN the system SHALL reject the request with the message "Оберіть власну адресу доставки" and SHALL NOT create Order, OrderItem or Payment.
 
-2.2 Non-Functional Requirements (NFR)
+5. Non-Functional Requirements (NFR)
 
-- NFR-01 (Client devices and browsers): The store web interface SHALL work correctly in Google Chrome (v120+), Mozilla Firefox (v120+), Safari (v17+) and Edge (v120+) on desktop screens (from 1280×720 to 2560×1440) and on mobile devices/tablets (Android 11+, iOS 16+, screen width from 360px).
-- NFR-02 (Performance and load): The order-processing backend service SHALL withstand a base load of 10 requests/sec and a peak load of up to 80 simultaneous requests/sec during releases of new LEGO collections; when 80 requests/sec is exceeded, the system SHALL return HTTP 429 (Too Many Requests).
-- NFR-03 (Response time): The 95th percentile of API response time (p95) for order creation and for handling the payment gateway webhook SHALL NOT exceed 400 ms under normal load.
-- NFR-04 (Security): All client requests and payment gateway webhook notifications SHALL be transferred exclusively over HTTPS (TLS 1.3); incoming webhook requests from the payment gateway SHALL be verified by the HMAC-SHA256 cryptographic signature, and access to orders and addresses SHALL be restricted to the owner (Customer).
-- NFR-05 (Localization): The checkout interface and all validation error messages SHALL be localized in Ukrainian.
-- NFR-06 (Technology stack and DB): The server side SHALL run on Node.js (v20+ LTS) with a relational DBMS PostgreSQL (v15+), using ACID transactions for atomic creation of Order and OrderItem.
+- NFR-01 (devices and browsers): The web interface SHALL work correctly in Google Chrome, Mozilla Firefox and Microsoft Edge (versions 120+), Safari 17+ on screens from 1280×720 to 2560×1440, and on mobile devices and tablets (Android 11+, iOS 16+) with a screen width of at least 360 px.
+- NFR-02 (users and availability): The system SHALL serve up to 10,000 registered customers and up to 500 concurrent sessions and SHALL be available at least 99.5% of the time per month.
+- NFR-03 (load): The order service SHALL handle 10 requests per second in normal mode and up to 80 requests per second at peak periods (releases of new collections); above 80 requests per second the system SHALL return HTTP 429.
+- NFR-04 (response time): The 95th percentile (p95) of API response time for order creation and for handling the payment gateway notification SHALL NOT exceed 400 ms at up to 10 requests per second and 1000 ms at up to 80 requests per second (measured on the server side).
+- NFR-05 (security): All client and payment gateway requests SHALL be transferred over HTTPS only (TLS 1.3); payment gateway notifications SHALL be verified by an HMAC-SHA256 signature, and if verification fails the system SHALL return HTTP 401 and SHALL NOT change Order or Payment; only the owner SHALL have access to orders and addresses.
+- NFR-06 (language): The whole checkout interface and 100% of error messages SHALL be in Ukrainian.
+- NFR-07 (technology): The server side SHALL run on Node.js 20+ LTS with PostgreSQL 15+; creation of an Order and all its OrderItem records SHALL be done in one transaction (either all records are created or none).
 
 6. UC-02 scenarios (user stories in Gherkin)
 
