@@ -26,7 +26,7 @@ UC-06 «include» UC-02 (repeating an order is performed as placing a new one).
 Precondition of UC-02: the Customer has at least one saved address (created in UC-03).
 UC-02 is described specifically in depth.
 
-2 Out of Scope
+3. Out of Scope
 
 - Automatic refunds: the data model has no refund entity; if needed, a manager does it manually.
 - Promo codes, bonuses and gift certificates: the data model has no discount or balance entities; the cost is calculated only from the set price at the time of purchase.
@@ -56,15 +56,59 @@ Paying again for the same order after payment_failed: the Order — Payment rela
 - NFR-05 (Localization): The checkout interface and all validation error messages SHALL be localized in Ukrainian.
 - NFR-06 (Technology stack and DB): The server side SHALL run on Node.js (v20+ LTS) with a relational DBMS PostgreSQL (v15+), using ACID transactions for atomic creation of Order and OrderItem.
 
-3. User Stories & Gherkin
+4. UC-02 scenarios (user stories in Gherkin)
 
-Feature: Placing and paying for an order of LEGO sets As a registered Customer, I want to place an order for selected LEGO sets with delivery to my saved address and pay for it online, so that the price is fixed at the time of purchase and I get a confirmed order.
+The user interface is in Ukrainian (as mentioned in NFR-06), so system messages are given in Ukrainian with an English gloss in comments.
 
-Scenario 1: Payment gateway failure or order payment timeout
-- Given customer "Maria" created an order for the set "X-Wing Starfighter" (unit_price = 2500.00, quantity = 1) with status "pending_payment" When the payment gateway returns the transaction error status "declined" (or 15 minutes pass without payment confirmation) Then the system changes the Order status to "payment_failed" And records a Payment with status "failed" And the order is not moved to status "paid"Scenario 2: Order checkout rejected due to empty item list or foreign shipping address
+Feature: Place and pay for an order of LEGO sets
+  As a registered Customer,
+  I want to place an order for selected LEGO sets, delivered to my saved address, and pay for it online,
+  so that the price is fixed at the time of purchase and I get a confirmed order.
+Background:
+    Given customer "Maria" is logged in
+    And "Maria" has a saved delivery address "Kyiv, Khreshchatyk St., 1"
+    And the catalog contains the set "X-Wing Starfighter" with Set.price = 2500.00
 
-- Scenario 2: Attempt to place an order with someone else's address or an empty cart
-Given customer "Maria" is logged in to the system When the customer tries to place an order with an empty cart OR passes an address_id that belongs to another customer Then the system rejects the request with a validation error message And no Order, OrderItem and Payment records are created in the database
+1) Scenario: SC-01 Order is created successfully
+    Given "Maria" has selected the set "X-Wing Starfighter" with quantity 1
+    When "Maria" confirms the order to the address "Kyiv, Khreshchatyk St., 1"
+    Then the system creates an Order with status "pending_payment"
+    And the system creates an OrderItem with quantity = 1 and unit_price = 2500.00
+    And the order total equals 2500.00
+
+ 2) Scenario: SC-02 Order is paid successfully
+    Given there is an Order of "Maria" with status "pending_payment" and total 2500.00
+    When the payment gateway confirms successful payment of this order
+    Then the system creates a Payment with status "succeeded" and amount = 2500.00
+    And the Order gets status "paid"
+
+ 3) Scenario: SC-03 Payment gateway declines the payment
+    Given there is an Order of "Maria" with status "pending_payment" and total 2500.00
+    When the payment gateway reports that the payment was declined ("declined")
+    Then the system creates a Payment with status "failed"
+    And the Order gets status "payment_failed"
+
+ 4) Scenario: SC-04 Payment wait timeout
+    Given there is an Order of "Maria" with status "pending_payment" created 15 minutes ago
+    And the payment gateway has not sent any payment result
+    When 15 minutes pass since the Order was created
+    Then the Order gets status "payment_failed"
+    And no Payment record is created
+
+ 5) Scenario: SC-05 Attempt to place an order without any sets
+    Given "Maria" has not selected any set
+    When "Maria" confirms the order
+    Then the system rejects the request with the message "Оберіть принаймні один набір"
+    "Select at least 1 set" in English
+    And no Order, OrderItem or Payment records are created
+
+ 6) Scenario: SC-06 Attempt to place an order with another customer's address
+    Given "Maria" has selected the set "X-Wing Starfighter" with quantity 1
+    And the address with address_id = 42 belongs to another customer
+    When "Maria" confirms the order to the address with address_id = 42
+    Then the system rejects the request with the message "Оберіть власну адресу доставки"
+    "Select your order delivery" in English
+    And no Order, OrderItem or Payment records are created
 
 4. Traceability Matrix
 
