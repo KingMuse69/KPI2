@@ -114,18 +114,27 @@ Background:
     "Select your order delivery" in English
     And no Order, OrderItem or Payment records are created
 
-4. Traceability Matrix
+7. Traceability Matrix
 
-| EARS Req ID | Short requirement description | Use Case ID | Gherkin Scenario ID | Status |
-| :--- | :--- | :--- | :--- | :--- |
-| REQ-01 | Restriction of allowed Order.status values | UC-02, UC-05, UC-06 | Scenario 1, Scenario 2 | Covered |
-| REQ-02 | Creation of Order and OrderItem with copying Set.price into unit_price | UC-02, UC-03, UC-06 | Scenario 1 | Covered |
-| REQ-03 | Dynamic calculation of the order total without total_amount in Order (3NF) | UC-02, UC-05 | Scenario 1, Scenario 2 | Covered |
-| REQ-04 | Handling a successful webhook and creating a Payment (1:0..1) | UC-02, UC-05 | Scenario 1 | Covered |
-| REQ-05 | Moving the order to payment_failed on failure or timeout | UC-02, UC-05 | Scenario 2 | Covered |
-| REQ-06 | Blocking checkout with an empty cart or someone else's address | UC-02, UC-03 | Scenario 3 | Covered |
-| — | Catalog browsing, administration of themes/sets, gift certificates | UC-01, UC-04, UC-07 | — | Not covered |
+| REQ | Description | UC | Scenarios |
+| :--- | :--- | :--- | :--- |
+| REQ-01 | Allowed values of Order.status | UC-02, UC-05 | SC-01, SC-02, SC-03, SC-04 |
+| REQ-02 | Creation of Order and OrderItem | UC-02 | SC-01 |
+| REQ-03 | unit_price fixed at order time | UC-02 | SC-01 |
+| REQ-04 | Order total is calculated, not stored | UC-02, UC-05 | SC-01, SC-02 |
+| REQ-05 | Successful payment: Payment succeeded, Order paid | UC-02, UC-05 | SC-02 |
+| REQ-06 | Decline: Payment failed, Order payment_failed | UC-02, UC-05 | SC-03 |
+| REQ-07 | 15-minute timeout: Order payment_failed, no Payment | UC-02 | SC-04 |
+| REQ-08 | Reject an order without sets | UC-02 | SC-05 |
+| REQ-09 | Reject an order with another customer's address | UC-02 | SC-06 |
 
-5. Uncovered elements and justification Uncovered use cases:
+I did not include NFR in the matrix
 
-- Why there is no Gherkin and EARS: according to the assignment, only one complex use case is described in depth (UC-02: Place and pay for an order). UC-03 (addresses) and UC-05 (payment status) are partially involved through the <<include>> relationship, while catalog browsing (UC-01), administration (UC-04) and the certificate extension (UC-07) remain at the level of the overview use case diagram.
+5. Uncovered use cases
+
+| UC | Why it is not described in depth |
+| :--- | :--- |
+| UC-01 Browse catalog | The lab requires describing one use case (UC-02) in depth |
+| UC-03 Manage addresses | Used in UC-02 only as a precondition |
+| UC-04 Manage catalog | The lab requires describing one use case (UC-02) in depth |
+| UC-06 Repeat order | Performed through UC-02 (include), so it inherits its requirements and scenarios |
