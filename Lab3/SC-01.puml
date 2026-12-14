@@ -1,12 +1,36 @@
 @startuml
-title SC-01: Order is created successfully
+title SC-01: Order is created successfully (UC-02)
+autonumber
 actor Customer
-participant Backend
-database DB
+participant "API Gateway" as GW
+participant "OrderService" as OS
+database "Database" as DB
 
-Customer -> Backend : submitOrder(addressId, items)
-Backend -> DB : insertOrder(status = "pending_payment")
-Backend -> DB : insertOrderItem(setId, quantity, unit_price)
-DB --> Backend : ok
-Backend --> Customer : OrderCreated(total)
+Customer -> GW : submitOrder(addressId, items[{setId, quantity}])
+activate GW
+GW -> GW : validateToken(jwt)
+GW -> OS : createOrder(customerId, addressId, items)
+activate OS
+OS -> DB : findAddressByIdAndCustomer(addressId, customerId)
+activate DB
+DB --> OS : address
+deactivate DB
+OS -> DB : beginTransaction()
+activate DB
+OS -> DB : insertOrder(customerId, addressId, status = "pending_payment")
+DB --> OS : orderId
+loop for each selected set
+  OS -> DB : findSetById(setId)
+  DB --> OS : set(price = 2500.00)
+  OS -> DB : insertOrderItem(orderId, setId, quantity, unit_price = set.price)
+  DB --> OS : orderItemId
+end
+OS -> DB : commitTransaction()
+DB --> OS : ok
+deactivate DB
+OS -> OS : calculateTotal(orderItems)
+OS --> GW : OrderCreated(orderId, status = "pending_payment", total = 2500.00)
+deactivate OS
+GW --> Customer : 201 Created(orderId, total = 2500.00)
+deactivate GW
 @enduml
