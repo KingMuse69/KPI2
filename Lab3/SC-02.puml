@@ -1,11 +1,45 @@
 @startuml
-title SC-02: Order is paid successfully
+title SC-02: Order is paid successfully (UC-02 includes UC-05)
+autonumber
 actor "Payment Gateway" as PG <<system>>
-participant Backend
-database DB
+participant "PaymentService" as PS
+participant "OrderService" as OS
+database "Database" as DB
 
-PG -> Backend : paymentWebhook(orderId, status = "success")
-Backend -> DB : insertPayment(status = "succeeded")
-Backend -> DB : updateOrderStatus("paid")
-Backend --> PG : 200 OK
+PG -> PS : paymentWebhook(orderId, status = "success", signature)
+activate PS
+PS -> PS : verifyHmacSignature(payload, signature)
+alt signature is invalid
+  PS --> PG : 401 Unauthorized
+else signature is valid
+  PS -> OS : getOrderForPayment(orderId)
+  activate OS
+  OS -> DB : findOrderWithItems(orderId)
+  activate DB
+  DB --> OS : order(status, items)
+  deactivate DB
+  OS -> OS : calculateTotal(items)
+  OS --> PS : order(status, total = 2500.00)
+  deactivate OS
+  alt order.status == "pending_payment"
+    PS -> DB : beginTransaction()
+    activate DB
+    PS -> DB : insertPayment(orderId, amount = total, status = "succeeded")
+    DB --> PS : paymentId
+    PS -> OS : markOrderPaid(orderId)
+    activate OS
+    OS -> DB : updateOrderStatus(orderId, "paid")
+    DB --> OS : ok
+    OS --> PS : ok
+    deactivate OS
+    PS -> DB : commitTransaction()
+    DB --> PS : ok
+    deactivate DB
+    PS --> PG : 200 OK
+  else order is not pending (duplicate or late webhook)
+    PS -> PS : logForManualReview(orderId)
+    PS --> PG : 200 OK
+  end
+end
+deactivate PS
 @enduml
