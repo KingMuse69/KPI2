@@ -1,0 +1,12 @@
+@startuml
+title SC-01: Order is created successfully
+actor Customer
+participant Backend
+database DB
+
+Customer -> Backend : submitOrder(addressId, items)
+Backend -> DB : insertOrder(status = "pending_payment")
+Backend -> DB : insertOrderItem(setId, quantity, unit_price)
+DB --> Backend : ok
+Backend --> Customer : OrderCreated(total)
+@enduml
