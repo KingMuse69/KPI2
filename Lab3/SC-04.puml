@@ -1,0 +1,9 @@
+@startuml
+title SC-04: Payment wait timeout
+participant System
+database DB
+
+System -> DB : findOrders(status = "pending_payment", older than 15 min)
+DB --> System : orders
+System -> DB : updateOrderStatus("payment_failed")
+@enduml
