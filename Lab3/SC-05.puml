@@ -1,0 +1,14 @@
+@startuml
+title SC-05: Order without any sets
+actor Customer
+participant Backend
+
+Customer -> Backend : submitOrder(addressId, items = [])
+activate Backend
+alt items is empty
+  Backend --> Customer : 400 Bad Request("Оберіть принаймні один набір")
+  deactivate Backend
+else items present
+  Backend --> Customer : OrderCreated
+end
+@enduml
