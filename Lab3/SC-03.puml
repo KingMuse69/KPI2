@@ -1,11 +1,45 @@
 @startuml
-title SC-03: Payment gateway declines the payment
+title SC-03: Payment gateway declines the payment (UC-02 includes UC-05)
+autonumber
 actor "Payment Gateway" as PG <<system>>
-participant Backend
-database DB
+participant "PaymentService" as PS
+participant "OrderService" as OS
+database "Database" as DB
 
-PG -> Backend : paymentWebhook(orderId, status = "declined")
-Backend -> DB : insertPayment(status = "failed")
-Backend -> DB : updateOrderStatus("payment_failed")
-Backend --> PG : 200 OK
+PG -> PS : paymentWebhook(orderId, status = "declined", signature)
+activate PS
+PS -> PS : verifyHmacSignature(payload, signature)
+alt signature is invalid
+  PS --> PG : 401 Unauthorized
+else signature is valid
+  PS -> OS : getOrderForPayment(orderId)
+  activate OS
+  OS -> DB : findOrderWithItems(orderId)
+  activate DB
+  DB --> OS : order(status, items)
+  deactivate DB
+  OS -> OS : calculateTotal(items)
+  OS --> PS : order(status, total = 2500.00)
+  deactivate OS
+  alt order.status == "pending_payment"
+    PS -> DB : beginTransaction()
+    activate DB
+    PS -> DB : insertPayment(orderId, amount = total, status = "failed")
+    DB --> PS : paymentId
+    PS -> OS : markOrderPaymentFailed(orderId)
+    activate OS
+    OS -> DB : updateOrderStatus(orderId, "payment_failed")
+    DB --> OS : ok
+    OS --> PS : ok
+    deactivate OS
+    PS -> DB : commitTransaction()
+    DB --> PS : ok
+    deactivate DB
+    PS --> PG : 200 OK
+  else order is not pending (duplicate or late webhook)
+    PS -> PS : logForManualReview(orderId)
+    PS --> PG : 200 OK
+  end
+end
+deactivate PS
 @enduml
