@@ -1,0 +1,17 @@
+@startuml
+title SC-06: Order with another customer's address
+actor Customer
+participant Backend
+database DB
+
+Customer -> Backend : submitOrder(addressId = 42, items)
+activate Backend
+Backend -> DB : findAddress(addressId = 42)
+DB --> Backend : address
+alt address belongs to another customer
+  Backend --> Customer : 403 Forbidden("Оберіть власну адресу доставки")
+  deactivate Backend
+else address is own
+  Backend --> Customer : OrderCreated
+end
+@enduml
