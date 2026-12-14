@@ -1,0 +1,11 @@
+@startuml
+title SC-03: Payment gateway declines the payment
+actor "Payment Gateway" as PG <<system>>
+participant Backend
+database DB
+
+PG -> Backend : paymentWebhook(orderId, status = "declined")
+Backend -> DB : insertPayment(status = "failed")
+Backend -> DB : updateOrderStatus("payment_failed")
+Backend --> PG : 200 OK
+@enduml
