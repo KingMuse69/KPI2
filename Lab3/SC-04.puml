@@ -1,9 +1,29 @@
 @startuml
-title SC-04: Payment wait timeout
-participant System
-database DB
+title SC-04: Payment wait timeout (UC-02)
+autonumber
+participant "TimeoutWorker" as TW
+participant "OrderService" as OS
+database "Database" as DB
 
-System -> DB : findOrders(status = "pending_payment", older than 15 min)
-DB --> System : orders
-System -> DB : updateOrderStatus("payment_failed")
+activate TW
+loop every 60 seconds
+  TW -> OS : cancelExpiredOrders(olderThan = 15 minutes)
+  activate OS
+  OS -> DB : findOrdersByStatusCreatedBefore("pending_payment", now() - 15 min)
+  activate DB
+  DB --> OS : expiredOrders
+  deactivate DB
+  opt expiredOrders is not empty
+    loop for each expired order
+      OS -> DB : updateOrderStatus(orderId, "payment_failed")
+      activate DB
+      DB --> OS : ok
+      deactivate DB
+    end
+  end
+  OS --> TW : expiredCount
+  deactivate OS
+end
+note right of OS : No Payment record is created (REQ-07)
+deactivate TW
 @enduml
