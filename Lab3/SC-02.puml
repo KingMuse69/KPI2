@@ -1,0 +1,11 @@
+@startuml
+title SC-02: Order is paid successfully
+actor "Payment Gateway" as PG <<system>>
+participant Backend
+database DB
+
+PG -> Backend : paymentWebhook(orderId, status = "success")
+Backend -> DB : insertPayment(status = "succeeded")
+Backend -> DB : updateOrderStatus("paid")
+Backend --> PG : 200 OK
+@enduml
