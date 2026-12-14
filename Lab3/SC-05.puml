@@ -1,14 +1,24 @@
 @startuml
-title SC-05: Order without any sets
+title SC-05: Order without any sets is rejected (UC-02)
+autonumber
 actor Customer
-participant Backend
+participant "API Gateway" as GW
+participant "OrderService" as OS
+database "Database" as DB
 
-Customer -> Backend : submitOrder(addressId, items = [])
-activate Backend
+Customer -> GW : submitOrder(addressId, items = [])
+activate GW
+GW -> GW : validateToken(jwt)
+GW -> OS : createOrder(customerId, addressId, items)
+activate OS
+OS -> OS : validateItems(items)
 alt items is empty
-  Backend --> Customer : 400 Bad Request("Оберіть принаймні один набір")
-  deactivate Backend
-else items present
-  Backend --> Customer : OrderCreated
+  OS --> GW : ValidationError("Оберіть принаймні один набір")
+  GW --> Customer : 400 Bad Request("Оберіть принаймні один набір")
+  note over OS, DB : No Order, OrderItem or Payment is created (REQ-08)
+else at least one set is selected
+  note over OS, DB : Continues as in SC-01
 end
+deactivate OS
+deactivate GW
 @enduml
