@@ -1,17 +1,27 @@
 @startuml
-title SC-06: Order with another customer's address
+title SC-06: Order with another customer's address is rejected (UC-02)
+autonumber
 actor Customer
-participant Backend
-database DB
+participant "API Gateway" as GW
+participant "OrderService" as OS
+database "Database" as DB
 
-Customer -> Backend : submitOrder(addressId = 42, items)
-activate Backend
-Backend -> DB : findAddress(addressId = 42)
-DB --> Backend : address
-alt address belongs to another customer
-  Backend --> Customer : 403 Forbidden("Оберіть власну адресу доставки")
-  deactivate Backend
-else address is own
-  Backend --> Customer : OrderCreated
+Customer -> GW : submitOrder(addressId = 42, items[{setId, quantity}])
+activate GW
+GW -> GW : validateToken(jwt)
+GW -> OS : createOrder(customerId, addressId = 42, items)
+activate OS
+OS -> DB : findAddressByIdAndCustomer(addressId = 42, customerId)
+activate DB
+DB --> OS : null
+deactivate DB
+alt address does not belong to the customer
+  OS --> GW : ValidationError("Оберіть власну адресу доставки")
+  GW --> Customer : 403 Forbidden("Оберіть власну адресу доставки")
+  note over OS, DB : No Order, OrderItem or Payment is created (REQ-09)
+else address belongs to the customer
+  note over OS, DB : Continues as in SC-01
 end
+deactivate OS
+deactivate GW
 @enduml
