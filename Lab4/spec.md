@@ -1,52 +1,43 @@
- 1. Selected Process and Chosen Notation
+1. Selected process and chosen notation
+- Process: end-to-end order placement and payment (UC-02: Place and pay for an order), including the asynchronous payment result reporting from UC-05.
+- Chosen form: activity diagram (Mermaid flowchart TD with swimlanes), described in diagram.mmd. One form only, no second notation.
+Why an activity diagram (and not BPMN XML or a state machine):
+1) Roles and messages. The process involves three participants (Customer, BrickVault System, Payment Gateway) that exchange explicit messages (submitOrder, paymentWebhook). Swimlanes show who is responsible for each step and where the messages go.
+2) Branches and parallelism. The process has many conditions (validation, signature check, order status) and two parallel parts: the Customer prepares the order (sets and address) and, after the order is created, the payment timer runs in parallel with waiting for the payment webhook. A state machine would show only Order.status and hide the messages; BPMN XML is heavier than needed for this size.
 
-- Process: End-to-end order placement and payment processing (UC-02: Place and pay for an order, including asynchronous payment result reporting from UC-05).
-- Chosen Form: Activity Diagram (Mermaid flowchart TD with swimlanes).
-- Why Activity Diagram (and not BPMN XML or State Machine):
-  1. Cross-role orchestration & messages: The process spans three distinct participants (Customer, BrickVault System (OrderService & PaymentService), and Payment Gateway) exchanging explicit requests and asynchronous webhook messages (submitOrder, paymentWebhook). Swimlanes clearly visualize responsibility boundaries and message flows without the verbosity of raw BPMN 2.0 XML.
-  2. Parallelism & Validation: Unlike a pure entity state machine (which focuses solely on Order.status), an activity diagram naturally models parallel actions (fork / join when reading Set.price and creating OrderItem records alongside order total calculation) as well as early validation branches (REQ-08, REQ-09).
+---
+
+2. Roles
+- Customer: a registered buyer who selects LEGO sets (quantity >= 1) and a saved Address, submits the order and pays on the external gateway.
+- BrickVault System (API Gateway, OrderService, PaymentService, TimeoutWorker from Lab 3): validates the request, creates Order and OrderItem in one transaction (NFR-07), calculates the total (REQ-04), verifies the webhook signature (NFR-05), records the Payment (REQ-05, REQ-06) and expires unpaid orders after 15 minutes (REQ-07).
+- Payment Gateway: external provider (UC-05) that processes the payment and sends a signed paymentWebhook with status success or declined.
 
 ---
 
- 2. Roles (Swimlanes)
+3. Process steps
+- Prepare the order (Customer, parallel, fork/join). The Customer selects the sets and selects a saved address; these two independent activities run in parallel and join before the request is sent.
+- Submit (M1). The Customer sends submitOrder(addressId, items) to the System.
+- Validation (System).
+	- items.length >= 1? No: the System sends 400 Bad Request ("Оберіть принаймні один набір") (M2a, REQ-08, SC-05) and ends, with no database writes.
+	- Address belongs to the Customer? No: the System sends 403 Forbidden ("Оберіть власну адресу доставки") (M2b, REQ-09, SC-06) and ends, with no database writes.
 
-- Customer: Registered buyer who selects LEGO sets (quantity >= 1), picks a saved Address, submits the order, and completes payment on the external gateway.
-- BrickVault System (OrderService & PaymentService): Backend services that validate input, persist Order and OrderItem in a single PostgreSQL transaction (NFR-07), calculate order total (REQ-04), verify HMAC-SHA256 webhook signatures (NFR-05), record Payment (REQ-05, REQ-06), and enforce the 15-minute payment timeout (REQ-07).
-- Payment Gateway: External payment provider (UC-05) that processes the payment transaction and sends an asynchronous signed webhook (succeeded or declined) back to BrickVault.
----
- 3. Process Steps & Branching Logic
-1. Order Submission (Customer → BrickVault System):
-   - Customer selects sets and a saved delivery address and sends message submitOrder(customerId, addressId, items) to BrickVault System (SC-01, SC-05, SC-06).
-2. Input & Ownership Validation (BrickVault System):
-   - Branch 1 (items.length >= 1?):
-     - No: System sends error message 400 Bad Request ("Оберіть принаймні один набір") to Customer (REQ-08, SC-05) and terminates without DB writes.
-     - Yes: System checks address ownership (Address.customer_id == customerId).
-   - Branch 2 (Address belongs to Customer?):
-     - No: System sends error message 403 Forbidden ("Оберіть власну адресу доставки") to Customer (REQ-09, SC-06) and terminates without DB writes.
-     - Yes: Proceeds to order creation.
-3. Parallel Order Creation & Total Calculation (fork / join, REQ-02, REQ-03, REQ-04, NFR-07):
-   - Fork:
-     - Branch A: Insert Order with status = "pending_payment" and create OrderItem records storing current Set.price as unit_price.
-     - Branch B: Calculate total = sum(quantity * unit_price) rounded to 2 decimal places (not stored in Order).
-   - Join: Commit transaction and send confirmation message 201 Created (orderId, total, pending_payment) to Customer (SC-01).
-4. Payment Execution & Asynchronous Webhook Wait:
-   - Customer initiates payment on Payment Gateway (Message: initiatePayment(orderId, total)).
-     - Branch 3 (Payment outcome within 15 minutes?):
-     - Path A — Timeout (> 15 min with no webhook, REQ-07, SC-04): TimeoutWorker triggers expiration; BrickVault System sets Order.status = "payment_failed" without creating a Payment record, and the process ends.
-     - Path B — Webhook received within 15 minutes (UC-05): Payment Gateway sends asynchronous message paymentWebhook(orderId, result, amount, signature) to BrickVault System.
-5. Webhook Signature & State Verification (NFR-05, SC-02, SC-03):
-   - Branch 4 (HMAC-SHA256 signature valid?):
-     - No: System replies 401 Unauthorized to Payment Gateway without modifying Order or Payment, and terminates.
-     - Yes: System checks if Order.status == "pending_payment".
-   - Branch 5 (Order.status == "pending_payment"?):
-     - No (duplicate or late webhook): System logs event for manual review, replies 200 OK (ignored) to Payment Gateway, and ends.
-     - Yes: Checks result payload.
-   - Branch 6 (result == "succeeded"?):
-     - Yes (REQ-05, SC-02): Create `Payment(status="succeeded", amount=total)` and update `Order.status = "paid"`.
-     - No / "declined" (REQ-06, SC-03): Create Payment(status="failed", amount=total) and update Order.status = "payment_failed".
-   - In both valid outcomes, BrickVault System replies 200 OK to Payment Gateway, and the process terminates.
+- Order creation (System, sequential). In one transaction (NFR-07) the System inserts the Order (pending_payment), inserts an OrderItem per set with unit_price = Set.price (REQ-02, REQ-03), calculates the total from the items (REQ-04) and commits. The steps are sequential because the total depends on the unit_price values.
+
+- Confirmation (M3). The System sends 201 Created (orderId, total) to the Customer (SC-01).
+Payment (Customer and Gateway). The Customer sends initiatePayment(orderId) to the Payment Gateway (M4). The Gateway processes the payment. If the Customer does not finish (abandons the payment), the Gateway sends nothing.
+
+- Parallel branches in the System (fork) after 201 Created:
+	- Branch A, payment timer (REQ-07, SC-04). After 15 minutes the TimeoutWorker checks Order.status. pending_payment: it sets payment_failed and creates no Payment. Otherwise: it does nothing (the order was already paid or failed).
+	- Branch B, webhook endpoint. On paymentWebhook(orderId, status, signature) (M5):
+		- signature invalid (NFR-05): reply 401 Unauthorized (M6a), nothing changes, and the endpoint keeps waiting, because the order is still pending and the timer keeps running;
+		- Order.status != pending_payment (duplicate or late webhook): log for manual review, reply 200 OK (M6b);
+		- status == "success" (REQ-05, SC-02): create Payment(succeeded, amount = total), set Order.status = paid, reply 200 OK (M6c);
+		- otherwise declined (REQ-06, SC-03): create Payment(failed, amount = total), set Order.status = payment_failed, reply 200 OK (M6c).
+
+Important note: The second fork has no join on purpose: both of the branches end independently of eachother (a timer outcome or a handled webhook).
 
 ---
+
  4. Messages Summary
 
 | # | Message | Sender | Receiver | Type | Behavior if No Response / Timeout |
