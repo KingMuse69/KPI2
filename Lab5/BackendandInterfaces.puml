@@ -1,0 +1,53 @@
+@startuml
+top to bottom direction
+skinparam componentStyle rectangle
+
+package "Presentation & Edge" {
+  [WebUI] as UI
+  [APIGateway] as GW
+}
+
+package "Domain & Worker Services" {
+  [OrderService] as OS
+  [PaymentService] as PS
+  [TimeoutWorker] as TW
+}
+
+package "Data Layer" {
+  [DataAccessLayer] as DAL
+  database "PostgreSQL" as DB
+}
+
+cloud "External" {
+  [PaymentGateway] as PG
+}
+
+interface "IRestAPI" as IRest
+interface "IOrderManagement" as IOrder
+interface "IWebhook" as IHook
+interface "IRepository" as IRepo
+interface "ISqlStorage" as ISql
+interface "IPaymentGateway" as IPG
+
+GW -up- IRest
+UI ..> IRest
+
+OS -down- IOrder
+GW ..> IOrder
+PS ..> IOrder
+TW ..> IOrder
+
+PS -right- IHook
+PG ..> IHook
+
+DAL -down- IRepo
+OS ..> IRepo
+PS ..> IRepo
+TW ..> IRepo
+
+DB -down- ISql
+DAL ..> ISql
+
+PG -left- IPG
+PS ..> IPG
+@enduml
