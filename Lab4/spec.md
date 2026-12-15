@@ -1,13 +1,16 @@
 1. Selected process and chosen notation
 - Process: end-to-end order placement and payment (UC-02: Place and pay for an order), including the asynchronous payment result reporting from UC-05.
 - Chosen form: activity diagram (Mermaid flowchart TD with swimlanes), described in diagram.mmd. One form only, no second notation.
+
 Why an activity diagram (and not BPMN XML or a state machine):
+
 1) Roles and messages. The process involves three participants (Customer, BrickVault System, Payment Gateway) that exchange explicit messages (submitOrder, paymentWebhook). Swimlanes show who is responsible for each step and where the messages go.
 2) Branches and parallelism. The process has many conditions (validation, signature check, order status) and two parallel parts: the Customer prepares the order (sets and address) and, after the order is created, the payment timer runs in parallel with waiting for the payment webhook. A state machine would show only Order.status and hide the messages; BPMN XML is heavier than needed for this size.
 
 ---
 
 2. Roles
+
 - Customer: a registered buyer who selects LEGO sets (quantity >= 1) and a saved Address, submits the order and pays on the external gateway.
 - BrickVault System (API Gateway, OrderService, PaymentService, TimeoutWorker from Lab 3): validates the request, creates Order and OrderItem in one transaction (NFR-07), calculates the total (REQ-04), verifies the webhook signature (NFR-05), records the Payment (REQ-05, REQ-06) and expires unpaid orders after 15 minutes (REQ-07).
 - Payment Gateway: external provider (UC-05) that processes the payment and sends a signed paymentWebhook with status success or declined.
@@ -15,6 +18,7 @@ Why an activity diagram (and not BPMN XML or a state machine):
 ---
 
 3. Process steps
+
 - Prepare the order (Customer, parallel, fork/join). The Customer selects the sets and selects a saved address; these two independent activities run in parallel and join before the request is sent.
 - Submit (M1). The Customer sends submitOrder(addressId, items) to the System.
 - Validation (System).
@@ -40,11 +44,19 @@ Important note: The second fork has no join on purpose: both of the branches end
 
  4. Messages Summary
 
-| # | Message | Sender | Receiver | Type | Behavior if No Response / Timeout |
+| # | Message | Sender | Receiver | Type | If there is no response / message is missing |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| M1 | submitOrder(addressId, items) | Customer | BrickVault System | Sync request | Customer retries submission; no Order is persisted until request reaches backend. |
-| M2 | 400 / 403 Validation Error | BrickVault System | Customer | Sync error reply | Process terminates immediately on backend; Customer remains on checkout screen. |
-| M3 | 201 Created (orderId, total) | BrickVault System | Customer | Sync reply | Order remains pending_payment; if Customer does not proceed to pay within 15 min, REQ-07 timeout expires it. |
-| M4 | initiatePayment(orderId, total) | Customer | Payment Gateway | External action | If Customer abandons payment, Payment Gateway sends no webhook and BrickVault expires the order after 15 min (SC-04). |
-| M5 | paymentWebhook(orderId, result, sig) | Payment Gateway | BrickVault System | Async webhook | If not received within 15 min, BrickVault marks Order.status = "payment_failed" with no Payment (REQ-07). |
-| M6 | 200 OK / 401 Unauthorized | BrickVault System | Payment Gateway | Sync webhook ack | Payment Gateway retries delivery on network failure; BrickVault handles duplicates idempotently (Order.status != pending_payment). |
+| M1 | submitOrder(addressId, items) | Customer | BrickVault System | Sync request | Nothing is persisted until the request arrives; the Customer can safely resubmit. |
+| M2a / M2b | 400 Bad Request / 403 Forbidden | BrickVault System | Customer | Sync error reply | The flow ends on the backend without writes; the Customer stays on the checkout page. |
+| M3 | 201 Created (orderId, total) | BrickVault System | Customer | Sync reply | The order stays pending_payment and expires after 15 minutes (REQ-07) if the Customer never pays. |
+| M4 | initiatePayment(orderId) | Customer | Payment Gateway | External action | If the Customer abandons the payment, no webhook is sent and the timer expires the order (SC-04). |
+| M5 | paymentWebhook(orderId, status, signature) | Payment Gateway | BrickVault System | Async webhook | If it never arrives, the timer sets payment_failed without a Payment (REQ-07). |
+| M6a / M6b / M6c | 401 Unauthorized / 200 OK (ignored) / 200 OK | BrickVault System | Payment Gateway | Sync webhook reply | If the reply is lost, the Gateway may resend the webhook; a repeat is ignored because the order is no longer pending_payment (M6b). |
+
+---
+
+5. Link to previous labs
+
+- Process steps cover scenarios SC-01 … SC-06 of UC-02; the audit with the mapping is in Audit.md.
+- M1, M2a/M2b, M3, M5 and M6 correspond to the messages of the Lab 3 sequence diagrams. M4 (initiatePayment) is not in the sequence diagrams; it is the step between SC-01 and SC-02/SC-03 that the earlier tasks left implicit.
+
