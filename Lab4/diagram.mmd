@@ -1,93 +1,104 @@
 flowchart TD
     subgraph Customer["Customer"]
-        Start((Start)) --> SelectData["Select LEGO sets & saved address"]
-        SelectData --> SendOrder[/"Send: submitOrder(addressId, items)"/]
-        ReceiveErr["Receive validation error message"] --> EndErr((End))
-        ReceiveCreated["Receive: 201 Created (orderId, total)"] --> PayExt[/"Send: initiatePayment(orderId, total)"/]
+        Start((Start)) --> ForkC[["FORK: prepare the order"]]
+        ForkC --> SelectSets["Select LEGO sets (quantity >= 1)"]
+        ForkC --> SelectAddr["Select saved delivery address"]
+        SelectSets --> JoinC[["JOIN"]]
+        SelectAddr --> JoinC
+        JoinC --> SendOrder[/"Send: submitOrder(addressId, items)"/]
+        ReceiveErr["Receive: 400 / 403 validation error"] --> EndErr((End))
+        ReceiveCreated["Receive: 201 Created (orderId, total)"] --> PayExt[/"Send: initiatePayment(orderId)"/]
+        PayExt --> EndCustomer((End))
     end
 
-    subgraph System["BrickVault System (OrderService & PaymentService)"]
-        ValidateItems{"items.length >= 1?\n(REQ-08)"}
-        Send400[/"Send: 400 Bad Request\n'Оберіть принаймні один набір'"/]
-        ValidateAddr{"Address belongs\nto Customer? (REQ-09)"}
-        Send403[/"Send: 403 Forbidden\n'Оберіть власну адресу доставки'"/]
+    subgraph System["BrickVault System (API Gateway, OrderService, PaymentService, TimeoutWorker)"]
+        ValidateItems{"items.length >= 1?<br/>(REQ-08)"}
+        Send400[/"Send: 400 Bad Request<br/>'Оберіть принаймні один набір'"/]
+        ValidateAddr{"Address belongs<br/>to Customer? (REQ-09)"}
+        Send403[/"Send: 403 Forbidden<br/>'Оберіть власну адресу доставки'"/]
+        EndRejected((End))
 
-        Fork1[["FORK (Single DB Transaction - NFR-07)"]]
-        CreateOrder["Insert Order (status='pending_payment')\n& OrderItems with unit_price=Set.price (REQ-02, 03)"]
-        CalcTotal["Calculate total = sum(quantity * unit_price)\nrounded to 2 decimals (REQ-04)"]
-        Join1[["JOIN"]]
-
+        CreateOrder["Begin transaction (NFR-07)<br/>Insert Order (status='pending_payment')"]
+        CreateItems["Insert OrderItem per selected set<br/>unit_price = Set.price (REQ-02, REQ-03)"]
+        CalcTotal["Calculate total = sum(quantity * unit_price)<br/>rounded to 2 decimals (REQ-04)"]
+        Commit["Commit transaction"]
         Send201[/"Send: 201 Created (orderId, total)"/]
-        WaitDecision{"Webhook received\nwithin 15 min? (REQ-07)"}
-        TimeoutFail["TimeoutWorker: Set Order.status='payment_failed'\n(No Payment created)"]
+        ForkS[["FORK: payment timer and webhook endpoint"]]
+
+        StartTimer["Start 15-minute payment timer (REQ-07)"]
+        TimerElapsed>"Timer: 15 minutes elapsed<br/>(TimeoutWorker)"]
+        TimerCheck{"Order.status ==<br/>'pending_payment'?"}
+        TimeoutFail["Set Order.status = 'payment_failed'<br/>(no Payment is created)"]
         EndTimeout((End))
+        EndTimerNoop((End))
 
-        VerifyHmac{"HMAC-SHA256\nsignature valid? (NFR-05)"}
-        Send401[/"Send: 401 Unauthorized"/]
-        End401((End))
-
-        CheckPending{"Order.status ==\n'pending_payment'?"}
-        LogDup["Log duplicate/late webhook\nfor manual review"]
+        ReceiveWebhook>"Receive: paymentWebhook<br/>(orderId, status, signature)"]
+        VerifyHmac{"HMAC-SHA256<br/>signature valid? (NFR-05)"}
+        Send401[/"Send: 401 Unauthorized<br/>(Order and Payment unchanged)"/]
+        CheckPending{"Order.status ==<br/>'pending_payment'?"}
+        LogDup["Log duplicate / late webhook<br/>for manual review"]
         Send200Dup[/"Send: 200 OK (ignored)"/]
         EndDup((End))
-
-        CheckResult{"result ==\n'succeeded'?"}
-        PaidAction["Create Payment (status='succeeded')\n& Set Order.status='paid' (REQ-05)"]
-        DeclinedAction["Create Payment (status='failed')\n& Set Order.status='payment_failed' (REQ-06)"]
+        CheckResult{"status ==<br/>'success'?"}
+        PaidAction["Create Payment (status='succeeded', amount=total)<br/>Set Order.status = 'paid' (REQ-05)"]
+        DeclinedAction["Create Payment (status='failed', amount=total)<br/>Set Order.status = 'payment_failed' (REQ-06)"]
         Send200Final[/"Send: 200 OK"/]
         EndFinal((End))
     end
 
     subgraph Gateway["Payment Gateway (UC-05)"]
         ProcessPay["Process customer payment"]
-        SendWebhook[/"Send: paymentWebhook(orderId, result, amount, sig)"/]
+        PayFinished{"Customer finished<br/>the payment?"}
+        EndAbandon((End))
+        SendWebhook[/"Send: paymentWebhook(orderId, status, signature)"/]
         ReceiveAck["Receive webhook HTTP response"] --> EndGw((End))
     end
 
-    %% Cross-swimlane message flows
-    SendOrder -.->|Message M1| ValidateItems
+    %% Control flow: validation
+    ValidateItems -->|"No"| Send400
+    ValidateItems -->|"Yes"| ValidateAddr
+    Send400 --> EndRejected
+    ValidateAddr -->|"No"| Send403
+    ValidateAddr -->|"Yes"| CreateOrder
+    Send403 --> EndRejected
 
-    ValidateItems -->|No| Send400
-    Send400 -.->|Message M2a| ReceiveErr
-    ValidateItems -->|Yes| ValidateAddr
+    %% Control flow: order creation
+    CreateOrder --> CreateItems --> CalcTotal --> Commit --> Send201 --> ForkS
 
-    ValidateAddr -->|No| Send403
-    Send403 -.->|Message M2b| ReceiveErr
-    ValidateAddr -->|Yes| Fork1
+    %% Parallel branches after order creation
+    ForkS --> StartTimer
+    ForkS --> ReceiveWebhook
 
-    %% Parallel branch (fork / join)
-    Fork1 --> CreateOrder
-    Fork1 --> CalcTotal
-    CreateOrder --> Join1
-    CalcTotal --> Join1
+    %% Branch A: payment timer
+    StartTimer --> TimerElapsed --> TimerCheck
+    TimerCheck -->|"Yes"| TimeoutFail --> EndTimeout
+    TimerCheck -->|"No (already paid or failed)"| EndTimerNoop
 
-    Join1 --> Send201
-    Send201 -.->|Message M3| ReceiveCreated
-    Send201 --> WaitDecision
-
-    PayExt -.->|Message M4| ProcessPay
-    ProcessPay --> SendWebhook
-    SendWebhook -.->|Message M5| WaitDecision
-
-    %% Timeout vs Webhook branches
-    WaitDecision -->|No - 15 min timeout| TimeoutFail
-    TimeoutFail --> EndTimeout
-
-    WaitDecision -->|Yes - Webhook arrived| VerifyHmac
-    VerifyHmac -->|No| Send401
-    Send401 -.->|Message M6a| ReceiveAck
-    Send401 --> End401
-
-    VerifyHmac -->|Yes| CheckPending
-    CheckPending -->|No| LogDup
-    LogDup --> Send200Dup
-    Send200Dup -.->|Message M6b| ReceiveAck
-    Send200Dup --> EndDup
-
-    CheckPending -->|Yes| CheckResult
-    CheckResult -->|Yes| PaidAction
-    CheckResult -->|No - declined| DeclinedAction
+    %% Branch B: webhook handling
+    ReceiveWebhook --> VerifyHmac
+    VerifyHmac -->|"No"| Send401
+    Send401 -->|"keep waiting"| ReceiveWebhook
+    VerifyHmac -->|"Yes"| CheckPending
+    CheckPending -->|"No"| LogDup --> Send200Dup --> EndDup
+    CheckPending -->|"Yes"| CheckResult
+    CheckResult -->|"Yes"| PaidAction
+    CheckResult -->|"No (declined)"| DeclinedAction
     PaidAction --> Send200Final
     DeclinedAction --> Send200Final
-    Send200Final -.->|Message M6c| ReceiveAck
     Send200Final --> EndFinal
+
+    %% Payment Gateway lane
+    ProcessPay --> PayFinished
+    PayFinished -->|"Yes"| SendWebhook
+    PayFinished -->|"No (abandoned)"| EndAbandon
+
+    %% Message flows between lanes
+    SendOrder -.->|"M1 submitOrder"| ValidateItems
+    Send400 -.->|"M2a"| ReceiveErr
+    Send403 -.->|"M2b"| ReceiveErr
+    Send201 -.->|"M3"| ReceiveCreated
+    PayExt -.->|"M4 initiatePayment"| ProcessPay
+    SendWebhook -.->|"M5 paymentWebhook"| ReceiveWebhook
+    Send401 -.->|"M6a"| ReceiveAck
+    Send200Dup -.->|"M6b"| ReceiveAck
+    Send200Final -.->|"M6c"| ReceiveAck
