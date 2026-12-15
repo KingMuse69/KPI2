@@ -13,7 +13,6 @@ Outcome:
 - The fork/join in order creation is not real parallelism: the total depends on unit_price from the other branch.
 - Missing End nodes (Customer lane after initiatePayment, the 400 / 403 branches) and no path for an abandoned payment.
 
-
 2. Check of the corrected version
 Prompt:
 
