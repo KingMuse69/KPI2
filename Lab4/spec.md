@@ -44,19 +44,18 @@ Important note: The second fork has no join on purpose: both of the branches end
 
  4. Messages Summary
 
-| # | Message | Sender | Receiver | Type | If there is no response / message is missing |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| M1 | submitOrder(addressId, items) | Customer | BrickVault System | Sync request | Nothing is persisted until the request arrives; the Customer can safely resubmit. |
-| M2a / M2b | 400 Bad Request / 403 Forbidden | BrickVault System | Customer | Sync error reply | The flow ends on the backend without writes; the Customer stays on the checkout page. |
-| M3 | 201 Created (orderId, total) | BrickVault System | Customer | Sync reply | The order stays pending_payment and expires after 15 minutes (REQ-07) if the Customer never pays. |
-| M4 | initiatePayment(orderId) | Customer | Payment Gateway | External action | If the Customer abandons the payment, no webhook is sent and the timer expires the order (SC-04). |
-| M5 | paymentWebhook(orderId, status, signature) | Payment Gateway | BrickVault System | Async webhook | If it never arrives, the timer sets payment_failed without a Payment (REQ-07). |
-| M6a / M6b / M6c | 401 Unauthorized / 200 OK (ignored) / 200 OK | BrickVault System | Payment Gateway | Sync webhook reply | If the reply is lost, the Gateway may resend the webhook; a repeat is ignored because the order is no longer pending_payment (M6b). |
+| # | Message | Sender | Receiver | Type |
+| :--- | :--- | :--- | :--- | :--- |
+| M1 | submitOrder(addressId, items) | Customer | BrickVault System | Sync request |
+| M2a / M2b | 400 Bad Request / 403 Forbidden | BrickVault System | Customer | Sync error reply |
+| M3 | 201 Created (orderId, total) | BrickVault System | Customer | Sync reply |
+| M4 | initiatePayment(orderId) | Customer | Payment Gateway | External action |
+| M5 | paymentWebhook(orderId, status, signature) | Payment Gateway | BrickVault System | Async webhook |
+| M6a / M6b / M6c | 401 Unauthorized / 200 OK (ignored) / 200 OK | BrickVault System | Payment Gateway | Sync webhook reply |
 
 ---
 
-5. Link to previous labs
+5. Scope
 
 - Process steps cover scenarios SC-01 … SC-06 of UC-02; the audit with the mapping is in Audit.md.
-- M1, M2a/M2b, M3, M5 and M6 correspond to the messages of the Lab 3 sequence diagrams. M4 (initiatePayment) is not in the sequence diagrams; it is the step between SC-01 and SC-02/SC-03 that the earlier tasks left implicit.
 
