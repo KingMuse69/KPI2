@@ -26,7 +26,6 @@ Only participants that take part in UC-02 are shown, but NOT the whole system.
 3. Steps of every scenario
 
 SC-01 (Customer, API Gateway, OrderService, Database)
-
 - The Customer submits the order (submitOrder); the API Gateway validates the token.
 - OrderService checks that the address belongs to the Customer (findAddressByIdAndCustomer).
 - In one transaction (NFR-07) OrderService inserts the Order with status pending_payment and, in a loop over the selected sets, reads Set.price and inserts an OrderItem with unit_price (REQ-02, REQ-03).
@@ -52,14 +51,12 @@ SC-06 (Customer, API Gateway, OrderService, Database)
 - The Customer submits an order with address 42; OrderService does not find this address among the customer's own addresses, rejects the request with "Оберіть власну адресу доставки" (403), and creates no records (REQ-09).
 
 4. Branches that are not in the Gherkin scenarios
-
 The diagrams of SC-02 and SC-03 contain two extra branches. They do not change the Gherkin scenarios of my lab2; they come from other parts of that task:
 
 - Invalid webhook signature returns 401 and changes nothing (NFR-05).
 - The order is not in pending_payment (duplicate or late webhook): the event is logged for manual review and the gateway gets 200 OK; this follows REQ-05/REQ-06 (which apply only to pending_payment orders) and the "Out of scope" item about late confirmations.
 
 5. Audit
-
 Top-3 discrepancies and fixes:
 
 - The timeout had no executor. The first draft of SC-04 started from an abstract "System", and REQ-07 does not say who detects the timeout. 
@@ -68,7 +65,7 @@ Top-3 discrepancies and fixes:
 - Webhook handling was incomplete. The first drafts of SC-02 and SC-03 skipped signature verification (NFR-05) and did not say what happens with an order that is no longer pending_payment. 
 	- Fix: alt branches for both cases, described in section 4.
 
-Participants did not match the Task 1 model. The first drafts used generic "Backend" and "DB". 
+- Participants did not match the Task 1 model. The first drafts used generic "Backend" and "DB". 
 	- Fix: participants split into API Gateway, OrderService (Order, OrderItem, Address, Set), PaymentService (Payment) and Database, with the mapping in section 2.
 
 6. Other fixes, that i feel the need to point out:
@@ -79,5 +76,5 @@ Participants did not match the Task 1 model. The first drafts used generic "Back
 7. Checks:
 
 - participants correspond to the entities and services of the main model that is featured in Lab1;
-- the steps of every diagram match the Gherkin scenarios SC-01 … SC-06 (statuses, amounts, messages);
+- the steps of every diagram match the Gherkin scenarios SC-01 to SC-06 (statuses, amounts, messages);
 - the decline and timeout paths follow the 1:0..1 Order — Payment relationship (a Payment is created on a decline, not on a timeout).
