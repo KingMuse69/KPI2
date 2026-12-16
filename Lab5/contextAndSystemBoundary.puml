@@ -4,11 +4,12 @@ skinparam componentStyle rectangle
 
 actor "Customer" as Customer
 actor "Catalog Administrator" as Admin
+actor "Guest" as Guest
 
 rectangle "BrickVault System Boundary" {
   component "WebUI" as UI
   component "APIGateway" as GW
-  component "Core Backend\n(OrderService, PaymentService,\nTimeoutWorker, DataAccessLayer)" as BE
+  component "Core Backend\n(OrderService, PaymentService,\nCatalogService, TimeoutWorker,\nDataAccessLayer)" as BE
   database "PostgreSQL" as DB
 }
 
@@ -16,11 +17,13 @@ cloud "PaymentGateway\n(External System, UC-05)" as PG
 
 Customer --> UI : HTTPS / TLS 1.3\n(UC-01..03, UC-06)
 Admin --> UI : HTTPS / TLS 1.3\n(UC-04)
+Guest --> UI : HTTPS / TLS 1.3\n(UC-01)
+Customer -|> Guest
 
 UI ..> GW : IRestAPI
-GW ..> BE : Domain Calls
+GW ..> BE : IOrderManagement,\nICatalog
 BE ..> DB : ISqlStorage
 
-BE ..> PG : IPaymentGateway
+Customer ..> PG : initiatePayment (M4)\npayment page, outside boundary
 PG ..> BE : IWebhook\n(HMAC-SHA256)
 @enduml
