@@ -1,73 +1,16 @@
-1. Place in the chain
-Lab1 (data) -> Lab2 (requirements) -> Lab3 (interaction) -> Lab4 (process) -> Lab5 (component architecture).
-
-The component diagram puts the four previous models into one nice structure. Every component has an owner in one of the earlier models, every dependency matches a message in the sequence scenarios (With the exception of ICatalog, that one comes from use cases that Lab 3 does not exactly describe in depth), and every entity has a component that owns it.
-
----
-
-2. How the model integrates all my previous labs
-
-- Lab1 (ER): There7 entities. Order, OrderItem and Address belong to OrderService; Payment belongs to PaymentService; Theme and Set belong to CatalogService (OrderService only reads Set.price). The Customer identity comes from the token that APIGateway validates (registration is out of scope in Lab 2). Everything goes through DataAccessLayer to PostgreSQL.
-- Lab2 (Requirements): actors, REQ-01 to REQ-09, NFR-01 to NFR-07, SC-01 to SC-06. Examples: WebUI covers NFR-01 and NFR-06; APIGateway covers the load limit (HTTP 429, NFR-03) and TLS from NFR-05; PaymentService covers the HMAC-SHA256 signature from NFR-05; TimeoutWorker covers REQ-07; OrderService covers the transaction from NFR-07; Node.js and PostgreSQL cover NFR-07.
-- Lab3 (Interaction): participants and messages of scenarios SC-01…SC-06. Every message became a dependency with a named interface (validateToken, createOrder, getOrderForPayment, markOrderPaid, markOrderPaymentFailed, cancelExpiredOrders). The webhook goes directly to PaymentService.
-- Lab4 (Process): lanes and steps. The lane "Payment Gateway" became the external system X-01, the lane "BrickVault System" was split into APIGateway, OrderService, PaymentService and TimeoutWorker, and the payment timer became a separate component.
-
----
-
-3. What is agreed
-
-- The main scenario (order creation, payment, decline, timeout, rejected requests) is traced from start to end: REQ-01 to REQ-09, SC-01 to SC-06, Lab 3 diagrams, Lab 4 steps, components C-02, C-03, C-04, C-05 and X-01.
-- The boundary is clear and there is only one external system, PaymentGateway. SMS, email, OAuth and a calendar were not invented.
-- All 6 interfaces (IRestAPI, IOrderManagement, ICatalog, IWebhook, IRepository, ISqlStorage) have a provided side and a required side, with no dangling interfaces.
-- The route of the webhook (directly to PaymentService, signature check there) is the same in Lab 2 NFR-05, Lab 3 SC-02 / SC-03, Lab 4 M5 and the architecture.
-
----
-
-4. Intent & Criteria
-
-- The intent is to Design the component-level architecture (C-01 to C-08 and the external system X-01) for the LEGO BrickVault store, so that it will:
-1) cover the order and payment lifecycle (Lab 1–4)
-2) isolates data access through DataAccessLayer to PostgreSQL
-3) handles the asynchronous entry point (the payment webhook) securely (NFR-05).
-
----
-
-5. What mismatches the audit found
-
-- Outbound call PaymentService → PaymentGateway (IPaymentGateway) had no counterpart in Lab 3/4.
-	- Problem: in Lab 3/4 the customer pays on the gateway page (M4) and BrickVault only receives the webhook (M5).
-	- Resolution: removed the dependency and the interface, and documented the assumption in spec.md (section 6).
-	- Commits: c64aa21(spec), effd685, ea7e482(diagram).
-
-- No provider for UC-01, UC-03, UC-04, UC-06, and the entity Theme had no owner.
-	- Problem: IRestAPI promised these use cases, but no component served them.
-	- Resolution: added CatalogService (ICatalog); address operations were assigned to OrderService, as in Lab 3; UC-06 reuses createOrder.
-	- Commits: c64aa21(spec), effd685, ea7e482(diagram).
-
-- Interface contracts and one dependency differed from Lab 3/4.
-	- Problem: the webhook had amount and succeeded (Lab 3/4: status = success / declined, no amount); markOrderFailed, expireOrder and validateSession instead of markOrderPaymentFailed, cancelExpiredOrders and validateToken; TimeoutWorker bypassed OrderService through IRepository.
-	- Resolution: aligned the names with Lab 3 and removed the extra dependency.
-	- Commits: c64aa21(spec), effd685, ea7e482(diagram).
-
-- Other fixes: added the Guest actor to the context diagram, added a system boundary to BackendandInterfaces, and corrected Lab 4 node names in traceability.md.
-
----
-
-6. ADR — payment integration without an outbound call
-
-- Alternatives: (A) PaymentService calls PaymentGateway to create a payment session (IPaymentGateway). Pros: the gateway can get the amount from BrickVault, which is a typical integration. Cons: a new interface and a new message that do not exist in Lab 3/4. (B) Keep the Lab 3/4 flow: the customer pays on the gateway page and BrickVault will only receive the webhook. Pros: the architecture matches the interaction and process models exactly, with one fewer dependency. Cons: how the gateway learns the order amount is not modeled.
-- Decision: option B, with the amount question written down as an assumption in spec.md.
-
----
-
-7. Verification & Traceability
-
-- I checked the trace chains in traceability.md: ER entities (Lab 1) and requirements (Lab 2) are mapped to sequence steps (Lab 3) and process activities (Lab 4), and every component and interface has a source in an earlier model.
-- Compared the names of the interface operations with Lab 3 call by call; the table "Interfaces to Lab 3/4 Messages" in traceability.md shows the result.
-- spec.md stays short; the detailed traceability is in traceability.md.
-- The rendered SVG files were checked against the .puml files.
-
----
-
-8. AI usage
-AI was used to analyze my draft and to suggest different options. I checked the findings, decided what to accept and made the changes myself. The Data i instructed was sorted into table with the help of Ai, Prompts and results are in prompts.md.
+| DoD criterion | How addressed in Lab 5 | Evidence / location |
+| :--- | :--- | :--- |
+| Place in the chain | Lab1 (data) -> Lab2 (requirements) -> Lab3 (interaction) -> Lab4 (process) -> Lab5 (component architecture). Every component has an owner in an earlier model, every dependency matches a message in the sequence scenarios (except ICatalog: UC-01 / UC-04 are not described in depth in Lab 3), and every entity has an owning component. | Lab5/spec.md, Lab5/traceability.md |
+| Integration of Lab 1 | 7 entities. Order, OrderItem and Address belong to OrderService; Payment to PaymentService; Theme and Set to CatalogService (OrderService only reads Set.price). Customer identity comes from the token validated by APIGateway. Everything goes through DataAccessLayer to PostgreSQL. | traceability.md section 1 |
+| Integration of Lab 2 | REQ-01..REQ-09, NFR-01..NFR-07: WebUI covers NFR-01, NFR-06; APIGateway covers NFR-03 (HTTP 429) and TLS from NFR-05; PaymentService covers HMAC-SHA256 from NFR-05; TimeoutWorker covers REQ-07; OrderService and PostgreSQL cover NFR-07. | spec.md section 2, traceability.md |
+| Integration of Lab 3 | Every message of SC-01..SC-06 became a dependency with a named interface (validateToken, createOrder, getOrderForPayment, markOrderPaid, markOrderPaymentFailed, cancelExpiredOrders). The webhook goes directly to PaymentService. | traceability.md section 3 |
+| Integration of Lab 4 | Lane "Payment Gateway" became the external system X-01; lane "BrickVault System" was split into APIGateway, OrderService, PaymentService and TimeoutWorker; the payment timer became a separate component. | traceability.md section 1 |
+| Notation and boundary | UML component diagrams in PlantUML: provided / required interfaces, layers as packages, ports for the external entry points (HTTPS to APIGateway, webhook to PaymentService), system boundary, one external system (PaymentGateway). | BackendandInterfaces.puml/.svg, contextAndSystemBoundary.puml/.svg |
+| Intent & acceptance criteria | Moved into the specification. | spec.md section 7 |
+| Audit mismatch 1 | IPaymentGateway (PaymentService -> PaymentGateway) had no message in Lab 3/4. Fix: dependency and interface removed from spec.md, traceability.md and BackendandInterfaces.puml; assumption documented in spec.md section 6. | spec.md: c64aa21; contextAndSystemBoundary.puml: effd685; BackendandInterfaces.puml: 04c2097 |
+| Audit mismatch 2 | No provider for UC-01, UC-03, UC-04, UC-06; Theme had no owner. Fix: CatalogService (ICatalog) added with APIGateway ..> ICatalog and CatalogService ..> IRepository; address operations assigned to OrderService; UC-06 reuses createOrder. | spec.md: c64aa21; BackendandInterfaces.puml: 04c2097 |
+| Audit mismatch 3 | Contract names and one dependency differed from Lab 3/4 (webhook amount / succeeded, markOrderFailed, expireOrder, validateSession; TimeoutWorker -> IRepository). Fix: names aligned with Lab 3, TimeoutWorker depends only on IOrderManagement. | spec.md: c64aa21; BackendandInterfaces.puml: 04c2097 |
+| Other audit fixes | Guest actor added to the context diagram (effd685); system boundary added to BackendandInterfaces.puml; Lab 4 node names corrected in traceability.md. | contextAndSystemBoundary.puml, BackendandInterfaces.puml, traceability.md |
+| ADR with consequences | Payment integration without an outbound call: option A (IPaymentGateway) vs option B (webhook only); decision B. | ADR.md |
+| Verification | Trace chains checked in traceability.md; operation names compared with Lab 3 call by call; the SVG files must be re-rendered from the .puml files after each diagram change. | traceability.md section 3 |
+| AI usage | AI was used to analyze my draft and to suggest options; I checked the findings and decided what to accept. The data I provided was sorted into a table with the help of AI. Prompts and results are in prompts.md. | prompts.md |
