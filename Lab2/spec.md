@@ -86,4 +86,4 @@ Uncovered in depth: UC-01 & UC-04 (this specific lab requires only one deep UC: 
 
 Acceptance Criteria:
 - UC-02 has 6 single-trigger scenarios (SC-01 to SC-06); 
-- REQ-01 to REQ-09 and NFR-01 to NFR-07 have explicit testable limits/messages; matrix is M:N; model aligns with Lab 1 ER and useCaseDiagram.puml / useCaseDiagram.png. 
+- REQ-01 to REQ-09 and NFR-01 to NFR-07 have explicit testable limits/messages; matrix is M:N; model aligns with Lab 1 ER and useCaseDiagram.puml / Fixed_Diagram_Lab2.png. 
