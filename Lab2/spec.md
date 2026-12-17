@@ -71,6 +71,7 @@ Feature: Place and pay for an order of LEGO sets
     When "Maria" confirms order to address_id = 42
     Then system rejects with "Оберіть власну адресу доставки"
     And creates no Order, OrderItem, or Payment
+```
 
 ---
 
